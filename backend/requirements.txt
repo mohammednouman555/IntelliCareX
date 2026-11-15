@@ -1,0 +1,17 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+SQLAlchemy==2.0.40
+alembic==1.15.2
+psycopg[binary]==3.2.6
+pydantic-settings==2.8.1
+PyJWT[crypto]==2.10.1
+pwdlib[argon2]==0.2.1
+email-validator==2.2.0
+pandas==2.2.3
+scikit-learn==1.6.1
+ortools==9.12.4544
+simpy==4.1.1
+shap==0.47.1
+fhir.resources==8.0.0
+pytest==8.3.5
+httpx==0.28.1

@@ -1,0 +1,49 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+coverage/
+
+# Local databases and uploaded files
+*.sqlite3
+*.db
+uploads/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Test and coverage artifacts
+htmlcov/
+.coverage# Temporary and duplicate frontend
+frontend-temp/
+# Python build artifacts
+build/
+*.egg-info/
+# Database backups
+*.dump
+*.bak
+*.backup
+# Local audit archive
+backend/intellicarex_ai_audit_source.zip
+
+# Local source review snapshot
+IntelliCareX_Intelligence_Review.txt
