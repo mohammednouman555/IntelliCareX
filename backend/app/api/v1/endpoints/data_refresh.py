@@ -12,10 +12,10 @@ router = APIRouter(prefix="/data", tags=["Data Management"])
 @router.post("/refresh")
 def refresh_data(
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("Admin", "HospitalAdmin")),
+    _: User = Depends(require_roles("Admin")),
 ) -> dict:
     try:
-        return refresh_operational_data(db, force=True)
+        return refresh_operational_data(db)
     except RuntimeError as exc:
         db.rollback()
         raise HTTPException(

@@ -486,7 +486,8 @@ def main(apply_changes=False, db=None, commit_transaction=True):
         elif apply_changes:
             print("\nChanges prepared; caller owns the transaction commit.")
         else:
-            db.rollback()
+            if owns_session:
+                db.rollback()
             print("\nDRY RUN: no database changes were committed.")
 
         print(f"Reference time: {now.isoformat()}")
@@ -502,11 +503,12 @@ def main(apply_changes=False, db=None, commit_transaction=True):
             "patients_added": totals["patients"],
             "appointments_added": totals["appointments"],
             "admissions_added": totals["admissions"],
-            "committed": bool(apply_changes),
+            "committed": bool(apply_changes and commit_transaction),
         }
 
     except Exception:
-        db.rollback()
+        if owns_session:
+            db.rollback()
         raise
     finally:
         if owns_session:

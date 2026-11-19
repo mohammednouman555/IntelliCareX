@@ -1,8 +1,6 @@
 from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
 from app.api.dependencies.auth import get_current_user
 from app.api.dependencies.rbac import require_roles
 from app.db.models.user import User
@@ -19,7 +17,6 @@ from app.services.auth_service import (
     authenticate_user,
     create_user_access_token,
 )
-from app.services.data_refresh_service import refresh_operational_data
 from app.services.user_management_service import (
     UserManagementError,
     create_user,
@@ -55,15 +52,6 @@ def login(
             detail=str(exc),
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
-
-    # Keep sign-in available even if the operational refresh encounters a data issue.
-    # The manual UI refresh endpoint reports any such issue to an administrator.
-    if str(user.role).casefold() in {"admin", "hospitaladmin"}:
-        try:
-            refresh_operational_data(db, force=False)
-        except Exception:
-            import logging
-            logging.getLogger(__name__).exception("Automatic data refresh failed after login")
 
     access_token = create_user_access_token(user)
 
