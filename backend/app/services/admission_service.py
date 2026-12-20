@@ -8,20 +8,45 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppException
 from app.db.models.admission import Admission
 from app.db.models.bed import Bed
+from app.db.models.department import Department
 from app.db.models.patient import Patient
 from app.schemas.admission import (
     AdmissionCreate,
     AdmissionUpdate,
 )
+from app.services.hospital_access import (
+    apply_hospital_scope,
+    get_accessible_patient,
+    hospital_id_for_user,
+    require_same_hospital,
+)
+
+
+def _admission_query(current_user):
+    query = (
+        select(Admission)
+        .join(Patient, Admission.patient_id == Patient.id)
+        .join(Bed, Admission.bed_id == Bed.id)
+        .join(Department, Bed.department_id == Department.id)
+    )
+    hospital_id = hospital_id_for_user(current_user)
+    if hospital_id is not None:
+        query = query.where(
+            Patient.hospital_id == hospital_id,
+            Department.hospital_id == hospital_id,
+        )
+    return query
 
 
 def list_admissions(
     db: Session,
     status: str = "",
     patient_id: UUID | None = None,
+    *,
+    current_user,
 ) -> list[Admission]:
 
-    query = select(Admission).order_by(
+    query = _admission_query(current_user).order_by(
         Admission.admission_time.desc()
     )
 
@@ -41,11 +66,13 @@ def list_admissions(
 def get_admission(
     db: Session,
     admission_id: UUID,
+    current_user,
 ) -> Admission:
 
-    admission = db.get(
-        Admission,
-        admission_id,
+    admission = db.scalar(
+        _admission_query(current_user).where(
+            Admission.id == admission_id
+        )
     )
 
     if not admission:
@@ -61,33 +88,57 @@ def get_admission(
 def validate_patient(
     db: Session,
     patient_id: UUID,
-) -> None:
+    current_user,
+    *,
+    lock: bool = False,
+) -> Patient:
+    return get_accessible_patient(
+        db,
+        patient_id,
+        current_user,
+        lock=lock,
+    )
 
-    if not db.get(Patient, patient_id):
-        raise AppException(
-            "Patient not found.",
-            404,
-            "PATIENT_NOT_FOUND",
-        )
 
-
-def get_available_bed(
+def _get_accessible_bed(
     db: Session,
     bed_id: UUID,
+    current_user,
     *,
     lock: bool = False,
 ) -> Bed:
-    statement = select(Bed).where(Bed.id == bed_id)
+    statement = apply_hospital_scope(
+        select(Bed)
+        .join(Department, Bed.department_id == Department.id)
+        .where(Bed.id == bed_id),
+        current_user,
+        Department.hospital_id,
+    )
     if lock:
-        statement = statement.with_for_update()
+        statement = statement.with_for_update(of=Bed)
     bed = db.scalar(statement)
-
-    if not bed:
+    if bed is None:
         raise AppException(
             "Bed not found.",
             404,
             "BED_NOT_FOUND",
         )
+    return bed
+
+
+def get_available_bed(
+    db: Session,
+    bed_id: UUID,
+    current_user,
+    *,
+    lock: bool = False,
+) -> Bed:
+    bed = _get_accessible_bed(
+        db,
+        bed_id,
+        current_user,
+        lock=lock,
+    )
 
     active_assignment = db.scalar(
         select(Admission.id).where(
@@ -141,6 +192,7 @@ def _sync_bed_status(db: Session, bed_id: UUID) -> None:
 def create_admission(
     db: Session,
     data: AdmissionCreate,
+    current_user,
 ) -> Admission:
     if data.status.casefold() != "admitted" or data.discharge_time is not None:
         raise AppException(
@@ -152,17 +204,12 @@ def create_admission(
     try:
         # Lock patient and bed rows to prevent concurrent duplicate admissions
         # and concurrent allocation of the same bed.
-        patient = db.scalar(
-            select(Patient)
-            .where(Patient.id == data.patient_id)
-            .with_for_update()
+        patient = validate_patient(
+            db,
+            data.patient_id,
+            current_user,
+            lock=True,
         )
-        if patient is None:
-            raise AppException(
-                "Patient not found.",
-                404,
-                "PATIENT_NOT_FOUND",
-            )
 
         if _get_active_patient_admission(db, data.patient_id):
             raise AppException(
@@ -171,7 +218,20 @@ def create_admission(
                 "PATIENT_ALREADY_ADMITTED",
             )
 
-        bed = get_available_bed(db, data.bed_id, lock=True)
+        bed = get_available_bed(
+            db, data.bed_id, current_user, lock=True
+        )
+        department = db.get(Department, bed.department_id)
+        if department is None:
+            raise AppException(
+                "Department not found.",
+                404,
+                "DEPARTMENT_NOT_FOUND",
+            )
+        require_same_hospital(
+            patient.hospital_id,
+            department.hospital_id,
+        )
         admission = Admission(**data.model_dump())
         bed.status = "Occupied"
         db.add(admission)
@@ -187,12 +247,13 @@ def update_admission(
     db: Session,
     admission_id: UUID,
     data: AdmissionUpdate,
+    current_user,
 ) -> Admission:
     try:
         admission = db.scalar(
-            select(Admission)
+            _admission_query(current_user)
             .where(Admission.id == admission_id)
-            .with_for_update()
+            .with_for_update(of=Admission)
         )
         if admission is None:
             raise AppException(
@@ -216,6 +277,26 @@ def update_admission(
             )
 
         old_bed_id = admission.bed_id
+        patient = validate_patient(
+            db,
+            admission.patient_id,
+            current_user,
+            lock=True,
+        )
+        old_bed = _get_accessible_bed(
+            db, old_bed_id, current_user, lock=True
+        )
+        old_department = db.get(Department, old_bed.department_id)
+        if old_department is None:
+            raise AppException(
+                "Department not found.",
+                404,
+                "DEPARTMENT_NOT_FOUND",
+            )
+        require_same_hospital(
+            patient.hospital_id,
+            old_department.hospital_id,
+        )
         requested_bed_id = update_data.get("bed_id", old_bed_id)
         requested_status = update_data.get("status") or admission.status
         was_active = (
@@ -233,11 +314,6 @@ def update_admission(
         )
 
         if is_activating or requested_bed_id != old_bed_id:
-            db.scalar(
-                select(Patient)
-                .where(Patient.id == admission.patient_id)
-                .with_for_update()
-            )
             existing_patient_admission = _get_active_patient_admission(
                 db,
                 admission.patient_id,
@@ -250,12 +326,39 @@ def update_admission(
                     "PATIENT_ALREADY_ADMITTED",
                 )
 
-        if (is_activating or requested_bed_id != old_bed_id) and not is_discharging:
-            # A bed transfer updates the existing admission; it does not create
-            # a second active admission for the same patient.
-            new_bed = get_available_bed(db, requested_bed_id, lock=True)
-            new_bed.status = "Occupied"
+        if requested_bed_id != old_bed_id:
+            new_bed = get_available_bed(
+                db,
+                requested_bed_id,
+                current_user,
+                lock=True,
+            )
+            new_department = db.get(Department, new_bed.department_id)
+            if new_department is None:
+                raise AppException(
+                    "Department not found.",
+                    404,
+                    "DEPARTMENT_NOT_FOUND",
+                )
+            require_same_hospital(
+                old_department.hospital_id,
+                new_department.hospital_id,
+            )
+            require_same_hospital(
+                patient.hospital_id,
+                new_department.hospital_id,
+            )
+            if not is_discharging:
+                new_bed.status = "Occupied"
             update_data["bed_id"] = new_bed.id
+        elif is_activating and not is_discharging:
+            bed = get_available_bed(
+                db,
+                old_bed_id,
+                current_user,
+                lock=True,
+            )
+            bed.status = "Occupied"
 
         if is_discharging:
             update_data["status"] = "Discharged"
@@ -264,10 +367,6 @@ def update_admission(
 
         for field, value in update_data.items():
             setattr(admission, field, value)
-
-        if is_activating and requested_bed_id == old_bed_id:
-            bed = get_available_bed(db, old_bed_id, lock=True)
-            bed.status = "Occupied"
 
         if is_discharging or requested_bed_id != old_bed_id:
             _sync_bed_status(db, old_bed_id)
@@ -283,12 +382,13 @@ def update_admission(
 def delete_admission(
     db: Session,
     admission_id: UUID,
+    current_user,
 ) -> None:
     try:
         admission = db.scalar(
-            select(Admission)
+            _admission_query(current_user)
             .where(Admission.id == admission_id)
-            .with_for_update()
+            .with_for_update(of=Admission)
         )
         if admission is None:
             raise AppException(

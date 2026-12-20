@@ -12,7 +12,6 @@ from app.schemas.appointment import (
 )
 from app.services.appointment_service import (
     create_appointment,
-    delete_appointment,
     get_appointment,
     list_appointments,
     update_appointment,
@@ -52,6 +51,7 @@ def get_appointments(
         status_filter,
         department_id,
         patient_id,
+        current_user=current_user,
     )
 
 
@@ -75,6 +75,7 @@ def get_appointment_by_id(
     return get_appointment(
         db,
         appointment_id,
+        current_user,
     )
 
 
@@ -99,6 +100,7 @@ def create_appointment_endpoint(
     return create_appointment(
         db,
         data,
+        current_user,
     )
 
 
@@ -124,24 +126,5 @@ def update_appointment_endpoint(
         db,
         appointment_id,
         data,
-    )
-
-
-@router.delete(
-    "/{appointment_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-def delete_appointment_endpoint(
-    appointment_id: UUID,
-    db: Session = Depends(get_db),
-    current_user=Depends(
-        require_roles(
-            "Admin",
-            "HospitalAdmin",
-        )
-    ),
-):
-    delete_appointment(
-        db,
-        appointment_id,
+        current_user,
     )

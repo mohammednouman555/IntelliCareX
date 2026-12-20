@@ -1,0 +1,504 @@
+.network-surge-page {
+  display: grid;
+  gap: 20px;
+}
+
+.surge-page-header,
+.surge-section-heading,
+.surge-hospital-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.surge-page-header h1,
+.surge-section-heading h2,
+.surge-hospital-header h3 {
+  margin: 0;
+}
+
+.surge-page-header > div > p:last-child,
+.surge-section-heading p,
+.surge-hospital-header p {
+  color: #64748b;
+  margin: 7px 0 0;
+}
+
+.surge-eyebrow {
+  color: #5968d9;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  margin: 0 0 7px;
+  text-transform: uppercase;
+}
+
+.surge-assessment-form,
+.surge-hospital-card,
+.surge-recommendation-card,
+.surge-limitations,
+.surge-history-panel {
+  padding: 20px;
+}
+
+.surge-assessment-form {
+  display: grid;
+  gap: 18px;
+}
+
+.surge-hospital-picker {
+  border: 1px solid #e4e9f2;
+  border-radius: 12px;
+  margin: 0;
+  padding: 14px;
+}
+
+.surge-hospital-picker legend {
+  font-weight: 700;
+  padding: 0 5px;
+}
+
+.surge-hospital-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  margin-bottom: 10px;
+}
+
+.surge-hospital-options label {
+  align-items: center;
+  background: #f7f8fc;
+  border-radius: 9px;
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+}
+
+.surge-hospital-options label span,
+.surge-hospital-options small {
+  display: block;
+}
+
+.surge-hospital-options small {
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.surge-configuration summary,
+.surge-detail-panel summary {
+  color: #334155;
+  cursor: pointer;
+  font-weight: 700;
+  padding: 5px 0;
+}
+
+.surge-config-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin: 16px 0;
+}
+
+.surge-config-grid label,
+.surge-action-area label,
+.surge-source-picker {
+  color: #475569;
+  display: grid;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 6px;
+}
+
+.surge-config-grid input,
+.surge-table input,
+.surge-action-area textarea,
+.surge-source-picker select {
+  border: 1px solid #d6deea;
+  border-radius: 8px;
+  color: #1e293b;
+  font: inherit;
+  min-width: 0;
+  padding: 8px 10px;
+}
+
+.surge-config-note,
+.surge-caveat {
+  background: #fff8e6;
+  border-left: 3px solid #e5a82f;
+  color: #765816;
+  padding: 9px 12px;
+}
+
+.surge-recovery-status {
+  background: #f7f9fc;
+  border-left: 3px solid #6875d9;
+  color: #334155;
+  margin: 12px 0;
+  padding: 9px 12px;
+}
+
+.surge-recovery-status p {
+  margin: 4px 0;
+}
+
+.surge-scenario-table-wrap {
+  overflow-x: auto;
+}
+
+.surge-table {
+  border-collapse: collapse;
+  min-width: 620px;
+  width: 100%;
+}
+
+.surge-table th,
+.surge-table td {
+  border-bottom: 1px solid #e8edf4;
+  padding: 10px 9px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.surge-table th {
+  color: #64748b;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.surge-table td {
+  font-size: 13px;
+}
+
+.surge-table input {
+  width: 100%;
+}
+
+.surge-dashboard-layout {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+
+.surge-main-column,
+.surge-hospital-list,
+.surge-recommendation-section {
+  display: grid;
+  gap: 16px;
+}
+
+.surge-summary-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.surge-summary-card {
+  display: grid;
+  gap: 5px;
+  padding: 16px;
+}
+
+.surge-summary-card span,
+.surge-metric-grid span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.surge-summary-card strong {
+  color: #1e293b;
+  font-size: 27px;
+}
+
+.surge-summary-card small {
+  color: #64748b;
+}
+
+.surge-hospital-card,
+.surge-recommendation-card {
+  display: grid;
+  gap: 14px;
+}
+
+.surge-metric-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.surge-metric-grid > div {
+  background: #f7f9fc;
+  border-radius: 9px;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+}
+
+.surge-metric-grid strong {
+  font-size: 18px;
+}
+
+.surge-signal-row,
+.surge-badge-group,
+.surge-action-buttons {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.surge-signal-row {
+  color: #475569;
+  font-size: 12px;
+}
+
+.surge-signal-row span,
+.surge-status-badge,
+.surge-severity {
+  border-radius: 999px;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 750;
+  padding: 5px 9px;
+  text-transform: capitalize;
+}
+
+.surge-signal-row span,
+.surge-status-badge {
+  background: #eef2f8;
+  color: #475569;
+}
+
+.surge-severity-high,
+.surge-text-high {
+  background: #feeceb;
+  color: #b42318;
+}
+
+.surge-severity-medium,
+.surge-text-medium {
+  background: #fff3d9;
+  color: #946200;
+}
+
+.surge-severity-low {
+  background: #e7f7ee;
+  color: #16834a;
+}
+
+.surge-severity-unknown {
+  background: #edf0f5;
+  color: #5e6878;
+}
+
+.surge-detail-panel {
+  border-top: 1px solid #e8edf4;
+  padding-top: 9px;
+}
+
+.surge-subsection {
+  margin-top: 16px;
+}
+
+.surge-chart {
+  height: 220px;
+  margin: 12px 0;
+  width: 100%;
+}
+
+.surge-subsection h4,
+.surge-audit-history h4 {
+  margin: 0 0 8px;
+}
+
+.surge-separated-data {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.surge-separated-data > div {
+  background: #f7f9fc;
+  border-radius: 10px;
+  padding: 13px;
+}
+
+.surge-separated-data p,
+.surge-separated-data li,
+.surge-list li,
+.surge-limitations li {
+  color: #526174;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.surge-risk-signal {
+  color: #465469;
+  font-size: 13px;
+  margin: 0;
+}
+
+.surge-action-area {
+  border-top: 1px solid #e8edf4;
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+}
+
+.surge-action-area textarea {
+  resize: vertical;
+  width: 100%;
+}
+
+.surge-action-buttons .primary-button,
+.surge-action-buttons .secondary-button {
+  min-height: 38px;
+}
+
+.surge-source-picker {
+  max-width: 230px;
+}
+
+.surge-audit-toggle {
+  background: transparent;
+  border: 0;
+  color: #4b5ac7;
+  font-weight: 700;
+  justify-self: start;
+  padding: 5px 0;
+}
+
+.surge-audit-history {
+  background: #f7f9fc;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.surge-audit-item {
+  border-left: 2px solid #cbd4e4;
+  display: grid;
+  gap: 3px;
+  margin: 10px 0;
+  padding: 4px 0 4px 11px;
+}
+
+.surge-audit-item span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.surge-audit-item p {
+  color: #526174;
+  font-size: 13px;
+  margin: 2px 0;
+}
+
+.surge-history-panel {
+  position: sticky;
+  top: 16px;
+}
+
+.surge-history-panel h2 {
+  margin: 0 0 7px;
+}
+
+.surge-history-panel > p,
+.surge-history-panel small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.surge-history-panel ol {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 15px 0 0;
+  padding: 0;
+}
+
+.surge-history-panel li button {
+  background: #f7f9fc;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #334155;
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  text-align: left;
+  width: 100%;
+}
+
+.surge-history-panel li button.is-selected {
+  background: #f0f2ff;
+  border-color: #bfc6ff;
+}
+
+.surge-history-panel li span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.surge-empty-state,
+.surge-loading {
+  color: #64748b;
+  padding: 24px;
+}
+
+.surge-empty-state h2 {
+  color: #1e293b;
+  margin-top: 0;
+}
+
+.surge-alert {
+  align-items: center;
+  background: #fff0ef;
+  border: 1px solid #ffd1cd;
+  border-radius: 9px;
+  color: #9f231a;
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 14px;
+}
+
+.surge-alert button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .surge-dashboard-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .surge-history-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 760px) {
+  .surge-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .surge-metric-grid,
+  .surge-separated-data {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .surge-page-header,
+  .surge-section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .surge-summary-grid,
+  .surge-metric-grid,
+  .surge-separated-data {
+    grid-template-columns: 1fr;
+  }
+}

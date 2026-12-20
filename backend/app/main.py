@@ -5,6 +5,7 @@ from app.api.health import router as health_router
 from app.api.v1.router import api_router
 from app.core.exceptions import AppException, app_exception_handler
 from app.core.middleware import request_id_middleware
+from app.core.config import settings
 
 app = FastAPI(
     title="IntelliCareX API",
@@ -19,10 +20,9 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
+        origin.strip()
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
     ],
     allow_credentials=True,
     allow_methods=["*"],

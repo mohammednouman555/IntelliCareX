@@ -53,6 +53,47 @@ import type {
 } from '../types/scenarioComparison'
 
 import type { CyberResilienceResponse } from '../types/cyberResilience'
+import type {
+  SimulationConfiguration,
+  SimulationEvent,
+  SimulationEventAction,
+  SimulationOverview,
+  SimulationRun,
+  SimulationWorker,
+} from '../types/simulation'
+import type {
+  NetworkAssessmentCreate,
+  NetworkAssessmentListResponse,
+  NetworkRecommendationListResponse,
+  NetworkSurgeAssessmentResponse,
+  RecommendationLifecycleResponse,
+} from '../types/surgeResilience'
+
+
+export type ResourceApiRecord = {
+  id: string
+  hospital_id: string
+  name: string
+  category: string
+  quantity: number
+  unit: string
+  location: string
+  status: string
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ResourceApiInput = {
+  name: string
+  category: string
+  quantity: number
+  unit: string
+  location: string
+  status: string
+  notes: string | null
+  hospital_id?: string
+}
 
 const API_BASE_URL =
 
@@ -616,10 +657,14 @@ export const admissionApi = {
 
 export const dashboardApi = {
 
-  summary(): Promise<DashboardSummary> {
-
-    return request<DashboardSummary>('/dashboard/summary')
-
+  summary(startAt?: string, endAt?: string): Promise<DashboardSummary> {
+    const params = new URLSearchParams()
+    if (startAt) params.set('start_at', startAt)
+    if (endAt) params.set('end_at', endAt)
+    const query = params.toString()
+    return request<DashboardSummary>(
+      `/dashboard/summary${query ? `?${query}` : ''}`,
+    )
   },
 
 }
@@ -774,6 +819,298 @@ export const hospitalApi = {
 
   },
 
+}
+
+
+function createResourceApi(endpoint: string) {
+  return {
+    list(
+      search = '',
+      category = '',
+      status = '',
+    ): Promise<ResourceApiRecord[]> {
+      const params = new URLSearchParams()
+
+      if (search.trim()) {
+        params.set('search', search.trim())
+      }
+
+      if (category) {
+        params.set('category', category)
+      }
+
+      if (status) {
+        params.set('status', status)
+      }
+
+      const query = params.toString()
+
+      return request<ResourceApiRecord[]>(
+        `/${endpoint}/${query ? `?${query}` : ''}`,
+      )
+    },
+
+    get(id: string): Promise<ResourceApiRecord> {
+      return request<ResourceApiRecord>(
+        `/${endpoint}/${id}`,
+      )
+    },
+
+    create(data: ResourceApiInput): Promise<ResourceApiRecord> {
+      return request<ResourceApiRecord>(
+        `/${endpoint}/`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      )
+    },
+
+    update(
+      id: string,
+      data: Partial<ResourceApiInput>,
+    ): Promise<ResourceApiRecord> {
+      return request<ResourceApiRecord>(
+        `/${endpoint}/${id}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(data),
+        },
+      )
+    },
+
+    delete(id: string): Promise<void> {
+      return request<void>(
+        `/${endpoint}/${id}`,
+        {
+          method: 'DELETE',
+        },
+      )
+    },
+  }
+}
+
+export const medicalEquipmentApi =
+  createResourceApi('medical-equipment')
+
+export const suppliesInventoryApi =
+  createResourceApi('supplies-inventory')
+
+export const pharmacyStockApi =
+  createResourceApi('pharmacy-stock')
+
+
+export const simulationApi = {
+  overview(hospitalId: string): Promise<SimulationOverview> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationOverview>(`/simulation/overview?${params}`)
+  },
+
+  configurations(hospitalId: string): Promise<SimulationConfiguration[]> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationConfiguration[]>(
+      `/simulation/configurations?${params}`,
+    )
+  },
+
+  createConfiguration(data: {
+    hospital_id: string
+    name: string
+    speed_multiplier: number
+    duration_minutes: number
+    settings: Record<string, unknown>
+  }): Promise<SimulationConfiguration> {
+    return request<SimulationConfiguration>('/simulation/configurations', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  },
+
+  updateConfiguration(
+    configurationId: string,
+    hospitalId: string,
+    data: Partial<
+      Pick<
+        SimulationConfiguration,
+        'name' | 'speed_multiplier' | 'duration_minutes' | 'settings' | 'is_active'
+      >
+    >,
+  ): Promise<SimulationConfiguration> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationConfiguration>(
+      `/simulation/configurations/${configurationId}?${params}`,
+      { method: 'PATCH', body: JSON.stringify(data) },
+    )
+  },
+
+  createRun(configurationId: string, hospitalId: string): Promise<SimulationRun> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationRun>(`/simulation/runs?${params}`, {
+      method: 'POST',
+      body: JSON.stringify({ configuration_id: configurationId }),
+    })
+  },
+
+  runs(hospitalId: string): Promise<SimulationRun[]> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationRun[]>(`/simulation/runs?${params}`)
+  },
+
+  control(
+    runId: string,
+    hospitalId: string,
+    action: 'start' | 'pause' | 'resume' | 'stop',
+  ): Promise<SimulationRun> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationRun>(
+      `/simulation/runs/${runId}/${action}?${params}`,
+      { method: 'POST' },
+    )
+  },
+
+  updateSpeed(
+    runId: string,
+    hospitalId: string,
+    speedMultiplier: number,
+  ): Promise<SimulationRun> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationRun>(
+      `/simulation/runs/${runId}/speed?${params}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ speed_multiplier: speedMultiplier }),
+      },
+    )
+  },
+
+  events(
+    runId: string,
+    hospitalId: string,
+    status?: string,
+  ): Promise<SimulationEvent[]> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    if (status) params.set('status', status)
+    return request<SimulationEvent[]>(
+      `/simulation/runs/${runId}/events?${params}`,
+    )
+  },
+
+  eventActions(
+    runId: string,
+    eventId: string,
+    hospitalId: string,
+  ): Promise<SimulationEventAction[]> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationEventAction[]>(
+      `/simulation/runs/${runId}/events/${eventId}/actions?${params}`,
+    )
+  },
+
+  requeueEvent(
+    runId: string,
+    eventId: string,
+    hospitalId: string,
+    reason: string,
+  ): Promise<SimulationEvent> {
+    const params = new URLSearchParams({ hospital_id: hospitalId })
+    return request<SimulationEvent>(
+      `/simulation/runs/${runId}/events/${eventId}/requeue?${params}`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    )
+  },
+
+  workers(): Promise<SimulationWorker[]> {
+    return request<SimulationWorker[]>('/simulation/workers')
+  },
+}
+
+export const networkSurgeApi = {
+  createAssessment(
+    payload: NetworkAssessmentCreate,
+  ): Promise<NetworkSurgeAssessmentResponse> {
+    return request<NetworkSurgeAssessmentResponse>(
+      '/network-resilience/assessments',
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
+
+  listAssessments(limit = 20): Promise<NetworkAssessmentListResponse> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    return request<NetworkAssessmentListResponse>(
+      `/network-resilience/assessments?${params}`,
+    )
+  },
+
+  getAssessment(id: string): Promise<NetworkSurgeAssessmentResponse> {
+    return request<NetworkSurgeAssessmentResponse>(
+      `/network-resilience/assessments/${encodeURIComponent(id)}`,
+    )
+  },
+
+  listRecommendations(
+    status?: string,
+    limit = 50,
+  ): Promise<NetworkRecommendationListResponse> {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (status) params.set('status', status)
+    return request<NetworkRecommendationListResponse>(
+      `/network-resilience/recommendations?${params}`,
+    )
+  },
+
+  getRecommendation(id: string): Promise<RecommendationLifecycleResponse> {
+    return request<RecommendationLifecycleResponse>(
+      `/network-resilience/recommendations/${encodeURIComponent(id)}`,
+    )
+  },
+
+  review(
+    id: string,
+    payload: { reason: string; idempotency_key: string },
+  ): Promise<RecommendationLifecycleResponse> {
+    return request<RecommendationLifecycleResponse>(
+      `/network-resilience/recommendations/${encodeURIComponent(id)}/review`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
+
+  decide(
+    id: string,
+    payload: {
+      action: 'approve' | 'reject' | 'cancel'
+      reason: string
+      idempotency_key: string
+    },
+  ): Promise<RecommendationLifecycleResponse> {
+    return request<RecommendationLifecycleResponse>(
+      `/network-resilience/recommendations/${encodeURIComponent(id)}/decisions`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
+
+  monitor(
+    id: string,
+    payload: {
+      source: 'operational' | 'model' | 'combined' | 'simulation'
+      idempotency_key: string
+      note?: string
+    },
+  ): Promise<RecommendationLifecycleResponse> {
+    return request<RecommendationLifecycleResponse>(
+      `/network-resilience/recommendations/${encodeURIComponent(id)}/monitor`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
+
+  resolve(
+    id: string,
+    payload: { reason: string; idempotency_key: string },
+  ): Promise<RecommendationLifecycleResponse> {
+    return request<RecommendationLifecycleResponse>(
+      `/network-resilience/recommendations/${encodeURIComponent(id)}/resolve`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    )
+  },
 }
 
 

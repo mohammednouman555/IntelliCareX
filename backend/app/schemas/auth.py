@@ -32,6 +32,7 @@ class UserResponse(BaseModel):
     full_name: str
     role: str
     hospital_id: UUID | None
+    staff_id: UUID | None
     is_active: bool
 
 
@@ -48,6 +49,7 @@ class UserCreateRequest(BaseModel):
     password: str = Field(min_length=12, max_length=128)
     role: str = "Receptionist"
     hospital_id: UUID | None = None
+    staff_id: UUID | None = None
 
     @field_validator("username", "full_name")
     @classmethod
@@ -70,6 +72,7 @@ class UserUpdateRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=150)
     role: str | None = None
     hospital_id: UUID | None = None
+    staff_id: UUID | None = None
     is_active: bool | None = None
 
     @field_validator("full_name")

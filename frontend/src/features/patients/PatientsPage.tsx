@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { patientApi } from '../../services/api'
@@ -70,7 +70,7 @@ function PatientsPage() {
     fontWeight: 600,
   } as const
 
-  async function loadPatients() {
+  const loadPatients = useCallback(async () => {
     setLoading(true)
     setError('')
 
@@ -86,11 +86,14 @@ function PatientsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [search, statusFilter])
 
   useEffect(() => {
-    void loadPatients()
-  }, [search, statusFilter])
+    const timeoutId = window.setTimeout(() => {
+      void loadPatients()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [loadPatients])
 
   function updateField(field: keyof PatientInput, value: string) {
     setForm((current) => ({ ...current, [field]: value }))

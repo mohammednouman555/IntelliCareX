@@ -1,5 +1,3 @@
-from app.db.session import engine, get_db
-from app.main import app
 from uuid import uuid4
 
 import pytest
@@ -8,8 +6,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
+from app.db.models.department import Department
+from app.db.models.hospital import Hospital
+from app.db.models.staff import Staff
 from app.db.models.user import User
-from app.db.session import engine
+from app.db.session import engine, get_db
 from app.main import app
 
 
@@ -57,6 +58,36 @@ def auth_db_session():
 
 @pytest.fixture
 def doctor_user(auth_db_session: Session):
+    suffix = uuid4().hex[:12]
+
+    hospital = Hospital(
+        name=f"Auth Test Hospital {suffix}",
+        code=f"AUTH-H-{suffix}",
+        city="Hyderabad",
+    )
+    auth_db_session.add(hospital)
+    auth_db_session.flush()
+
+    department = Department(
+        name=f"Auth Test Department {suffix}",
+        code=f"AUTH-D-{suffix}",
+        capacity=30,
+        hospital_id=hospital.id,
+    )
+    auth_db_session.add(department)
+    auth_db_session.flush()
+
+    staff = Staff(
+        staff_code=f"AUTH-S-{suffix}",
+        full_name="HTTP Integration Doctor",
+        role="Doctor",
+        specialization="General Medicine",
+        department_id=department.id,
+        status="Active",
+    )
+    auth_db_session.add(staff)
+    auth_db_session.flush()
+
     user = User(
         id=uuid4(),
         username=f"http_doctor_{uuid4().hex[:10]}",
@@ -64,7 +95,8 @@ def doctor_user(auth_db_session: Session):
         full_name="HTTP Integration Doctor",
         password_hash=hash_password("TestPassword@12345"),
         role="Doctor",
-        hospital_id=None,
+        hospital_id=hospital.id,
+        staff_id=staff.id,
         is_active=True,
     )
 
@@ -72,7 +104,6 @@ def doctor_user(auth_db_session: Session):
     auth_db_session.flush()
 
     return user
-
 
 @pytest.fixture
 def admin_user(auth_db_session: Session):
@@ -249,6 +280,91 @@ def test_postgres_admin_can_create_user(
     assert data["role"] == "Receptionist"
     assert data["full_name"] == "Created Integration User"
     assert data["is_active"] is True
+
+
+def test_postgres_admin_cannot_create_doctor_without_staff(
+    admin_user: User,
+    doctor_user: User,
+):
+    from app.core.security import create_access_token
+
+    token = create_access_token(
+        subject=str(admin_user.id),
+        role=admin_user.role,
+    )
+
+    response = client.post(
+        "/api/v1/auth/users",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": f"missing_staff_{uuid4().hex[:10]}",
+            "email": f"{uuid4().hex[:12]}@example.com",
+            "full_name": "Doctor Without Staff",
+            "password": "NewUser@123456",
+            "role": "Doctor",
+            "hospital_id": str(doctor_user.hospital_id),
+        },
+    )
+
+    assert response.status_code == 409
+    assert "require a linked Staff record" in response.json()["detail"]
+
+
+def test_postgres_admin_cannot_assign_staff_to_non_doctor(
+    admin_user: User,
+    doctor_user: User,
+):
+    from app.core.security import create_access_token
+
+    token = create_access_token(
+        subject=str(admin_user.id),
+        role=admin_user.role,
+    )
+
+    response = client.post(
+        "/api/v1/auth/users",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": f"invalid_staff_role_{uuid4().hex[:10]}",
+            "email": f"{uuid4().hex[:12]}@example.com",
+            "full_name": "Receptionist With Staff",
+            "password": "NewUser@123456",
+            "role": "Receptionist",
+            "staff_id": str(doctor_user.staff_id),
+        },
+    )
+
+    assert response.status_code == 409
+    assert "Only Doctor accounts can be linked" in response.json()["detail"]
+
+
+def test_postgres_admin_cannot_assign_nonexistent_staff_to_doctor(
+    admin_user: User,
+    doctor_user: User,
+):
+    from app.core.security import create_access_token
+
+    token = create_access_token(
+        subject=str(admin_user.id),
+        role=admin_user.role,
+    )
+
+    response = client.post(
+        "/api/v1/auth/users",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "username": f"unknown_staff_{uuid4().hex[:10]}",
+            "email": f"{uuid4().hex[:12]}@example.com",
+            "full_name": "Doctor With Unknown Staff",
+            "password": "NewUser@123456",
+            "role": "Doctor",
+            "hospital_id": str(doctor_user.hospital_id),
+            "staff_id": str(uuid4()),
+        },
+    )
+
+    assert response.status_code == 409
+    assert "Linked Staff record does not exist" in response.json()["detail"]
 
 
 def test_postgres_doctor_cannot_create_user(

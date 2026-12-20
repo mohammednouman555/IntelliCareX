@@ -7,6 +7,11 @@ from app.core.exceptions import AppException
 from app.db.models.bed import Bed
 from app.db.models.department import Department
 from app.schemas.bed import BedCreate, BedUpdate
+from app.services.hospital_access import (
+    apply_hospital_scope,
+    get_accessible_department,
+    require_same_hospital,
+)
 
 
 def list_beds(
@@ -14,9 +19,17 @@ def list_beds(
     search: str = "",
     status: str = "",
     department_id: UUID | None = None,
+    *,
+    current_user,
 ) -> list[Bed]:
 
-    query = select(Bed).order_by(Bed.bed_code)
+    query = apply_hospital_scope(
+        select(Bed)
+        .join(Department, Bed.department_id == Department.id)
+        .order_by(Bed.bed_code),
+        current_user,
+        Department.hospital_id,
+    )
 
     if search.strip():
         search_term = f"%{search.strip()}%"
@@ -37,8 +50,15 @@ def list_beds(
     return list(db.scalars(query).all())
 
 
-def get_bed(db: Session, bed_id: UUID) -> Bed:
-    bed = db.get(Bed, bed_id)
+def get_bed(db: Session, bed_id: UUID, current_user) -> Bed:
+    statement = apply_hospital_scope(
+        select(Bed)
+        .join(Department, Bed.department_id == Department.id)
+        .where(Bed.id == bed_id),
+        current_user,
+        Department.hospital_id,
+    )
+    bed = db.scalar(statement)
 
     if not bed:
         raise AppException(
@@ -50,23 +70,27 @@ def get_bed(db: Session, bed_id: UUID) -> Bed:
     return bed
 
 
-def validate_department(db: Session, department_id: UUID) -> None:
-    if not db.get(Department, department_id):
-        raise AppException(
-            "Department not found.",
-            404,
-            "DEPARTMENT_NOT_FOUND",
-        )
+def validate_department(
+    db: Session,
+    department_id: UUID,
+    current_user,
+) -> Department:
+    return get_accessible_department(db, department_id, current_user)
 
 
-def create_bed(db: Session, data: BedCreate) -> Bed:
-    validate_department(db, data.department_id)
-
-    existing = db.scalar(
-        select(Bed).where(
-            Bed.bed_code == data.bed_code
-        )
+def create_bed(db: Session, data: BedCreate, current_user) -> Bed:
+    department = validate_department(db, data.department_id, current_user)
+    hospital_id = department.hospital_id
+    existing_query = (
+        select(Bed)
+        .join(Department, Bed.department_id == Department.id)
+        .where(Bed.bed_code == data.bed_code)
     )
+    if current_user.role != "Admin":
+        existing_query = existing_query.where(
+            Department.hospital_id == hospital_id
+        )
+    existing = db.scalar(existing_query)
 
     if existing:
         raise AppException(
@@ -88,24 +112,43 @@ def update_bed(
     db: Session,
     bed_id: UUID,
     data: BedUpdate,
+    current_user,
 ) -> Bed:
 
-    bed = get_bed(db, bed_id)
+    bed = get_bed(db, bed_id, current_user)
     update_data = data.model_dump(exclude_unset=True)
 
     if "department_id" in update_data:
-        validate_department(
+        old_department = get_accessible_department(
+            db, bed.department_id, current_user
+        )
+        new_department = validate_department(
             db,
             update_data["department_id"],
+            current_user,
+        )
+        require_same_hospital(
+            old_department.hospital_id,
+            new_department.hospital_id,
         )
 
     if "bed_code" in update_data:
-        duplicate = db.scalar(
-            select(Bed).where(
+        duplicate_query = (
+            select(Bed)
+            .join(Department, Bed.department_id == Department.id)
+            .where(
                 Bed.bed_code == update_data["bed_code"],
                 Bed.id != bed_id,
             )
         )
+        old_department = get_accessible_department(
+            db, bed.department_id, current_user
+        )
+        if current_user.role != "Admin":
+            duplicate_query = duplicate_query.where(
+                Department.hospital_id == old_department.hospital_id
+            )
+        duplicate = db.scalar(duplicate_query)
 
         if duplicate:
             raise AppException(
@@ -123,8 +166,8 @@ def update_bed(
     return bed
 
 
-def delete_bed(db: Session, bed_id: UUID) -> None:
-    bed = get_bed(db, bed_id)
+def delete_bed(db: Session, bed_id: UUID, current_user) -> None:
+    bed = get_bed(db, bed_id, current_user)
 
     db.delete(bed)
     db.commit()

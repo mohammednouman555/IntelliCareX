@@ -1,4 +1,7 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.schemas.explainability import FeatureImpact, ForecastExplanation
+from app.schemas.forecasting import ForecastPoint
 
 
 class DecisionMetric(BaseModel):
@@ -32,6 +35,18 @@ class DecisionSupportResponse(BaseModel):
     departments: list[DepartmentDecision]
     explainability_model: str
     explainability_method: str
+    explainability_feature_importance: list[FeatureImpact] = Field(
+        default_factory=list
+    )
+    explainability_forecast_explanations: list[ForecastExplanation] = Field(
+        default_factory=list
+    )
+    patient_registration_history: list[ForecastPoint] = Field(
+        default_factory=list
+    )
+    patient_registration_forecast: list[ForecastPoint] = Field(
+        default_factory=list
+    )
 
     # Preserve forecast-period metadata returned by the decision-support service.
     forecast_horizon_days: int = 0

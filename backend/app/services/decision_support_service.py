@@ -440,6 +440,12 @@ def get_decision_support(
             "forecast_allocation_method",
             "",
         ),
+        "patient_registration_history": forecast.get(
+            "historical_data", []
+        ),
+        "patient_registration_forecast": forecast.get(
+            "forecast_data", []
+        ),
         "explainability_model": (
             explainability[
                 "summary"
@@ -449,5 +455,11 @@ def get_decision_support(
             explainability[
                 "summary"
             ]["explanation_method"]
+        ),
+        "explainability_feature_importance": explainability[
+            "summary"
+        ].get("feature_importance", []),
+        "explainability_forecast_explanations": explainability.get(
+            "forecast_explanations", []
         ),
     }

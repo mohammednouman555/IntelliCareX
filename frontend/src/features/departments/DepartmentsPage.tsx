@@ -81,7 +81,10 @@ export default function DepartmentsPage() {
   }, [])
 
   useEffect(() => {
-    void loadData()
+    const timeoutId = window.setTimeout(() => {
+      void loadData()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [loadData])
 
   const filteredDepartments = useMemo(() => {

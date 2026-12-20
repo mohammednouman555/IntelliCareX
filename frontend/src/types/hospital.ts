@@ -125,6 +125,7 @@ export type DepartmentActivity = {
   department_name: string
   department_code: string
   capacity: number
+  total_beds: number
   occupied_beds: number
   available_beds: number
   utilization_percentage: number

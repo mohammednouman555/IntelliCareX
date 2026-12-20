@@ -1,5 +1,7 @@
 """Hospital-scoped analytics aggregation."""
 
+from datetime import datetime
+
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -39,8 +41,45 @@ def _hospital_id(current_user):
     return current_user.hospital_id
 
 
-def get_analytics_overview(db: Session, current_user) -> AnalyticsOverview:
+def _validate_date_range(
+    start_at: datetime | None,
+    end_at: datetime | None,
+) -> None:
+    if (start_at is None) != (end_at is None):
+        raise HTTPException(
+            status_code=422,
+            detail="Both start_at and end_at are required for date filtering.",
+        )
+
+    if start_at is None or end_at is None:
+        return
+
+    if (
+        start_at.tzinfo is None
+        or start_at.utcoffset() is None
+        or end_at.tzinfo is None
+        or end_at.utcoffset() is None
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Date-filter timestamps must include a timezone.",
+        )
+
+    if start_at >= end_at:
+        raise HTTPException(
+            status_code=422,
+            detail="start_at must be earlier than end_at.",
+        )
+
+
+def get_analytics_overview(
+    db: Session,
+    current_user,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+) -> AnalyticsOverview:
     """Return global totals for Admin, otherwise only the user's hospital."""
+    _validate_date_range(start_at, end_at)
     hospital_id = _hospital_id(current_user)
     scoped = hospital_id is not None
 
@@ -74,9 +113,19 @@ def get_analytics_overview(db: Session, current_user) -> AnalyticsOverview:
         ).where(Department.hospital_id == hospital_id)
     staff_stmt = staff_stmt.group_by(Staff.role).order_by(Staff.role)
 
-    total_patients = _count(
-        db, select(func.count(Patient.id)).where(patient_filter)
-    )
+    patient_stmt = select(func.count(Patient.id)).where(patient_filter)
+    if start_at is not None and end_at is not None:
+        patient_stmt = patient_stmt.where(
+            Patient.created_at >= start_at,
+            Patient.created_at < end_at,
+        )
+    total_patients = _count(db, patient_stmt)
+
+    if start_at is not None and end_at is not None:
+        appointment_stmt = appointment_stmt.where(
+            Appointment.appointment_time >= start_at,
+            Appointment.appointment_time < end_at,
+        )
     total_appointments = _count(db, appointment_stmt)
 
     def appointment_count(status_value: str) -> int:
@@ -87,6 +136,11 @@ def get_analytics_overview(db: Session, current_user) -> AnalyticsOverview:
             stmt = stmt.join(
                 Patient, Appointment.patient_id == Patient.id
             ).where(Patient.hospital_id == hospital_id)
+        if start_at is not None and end_at is not None:
+            stmt = stmt.where(
+                Appointment.appointment_time >= start_at,
+                Appointment.appointment_time < end_at,
+            )
         return _count(db, stmt)
 
     total_admissions = _count(db, admission_stmt)

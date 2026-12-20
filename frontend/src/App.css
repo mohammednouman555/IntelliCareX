@@ -616,6 +616,110 @@ button {
 
 }
 
+.date-range-controls {
+
+  display: flex;
+
+  align-items: flex-end;
+
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  max-width: 760px;
+
+}
+
+.date-range-controls label {
+
+  display: grid;
+
+  gap: 4px;
+
+  color: #687386;
+
+  font-size: 10px;
+
+}
+
+.date-range-controls input {
+
+  min-width: 135px;
+
+  padding: 8px 9px;
+
+  border: 1px solid #e1e6ef;
+
+  border-radius: 6px;
+
+  background: #fff;
+
+  color: #536075;
+
+  font: inherit;
+
+}
+
+.date-range-apply,
+.date-range-today {
+
+  min-height: 34px;
+
+  padding: 7px 10px;
+
+  border: 1px solid #dfe4ed;
+
+  border-radius: 6px;
+
+  background: #fff;
+
+  color: #536075;
+
+  font: inherit;
+
+  cursor: pointer;
+
+}
+
+.date-range-apply {
+
+  border-color: #6874e9;
+
+  background: #6874e9;
+
+  color: #fff;
+
+}
+
+.date-range-apply:disabled,
+.date-range-today:disabled {
+
+  cursor: wait;
+
+  opacity: 0.6;
+
+}
+
+.date-range-current,
+.date-range-error {
+
+  flex-basis: 100%;
+
+  font-size: 10px;
+
+}
+
+.date-range-current {
+
+  color: #758095;
+
+}
+
+.date-range-error {
+
+  color: #b42318;
+
+}
 
 
 .section-title {
@@ -864,20 +968,6 @@ button {
 
 
 
-.more-button {
-
-  border: 0;
-
-  background: transparent;
-
-  color: #7e899b;
-
-  font-size: 21px;
-
-}
-
-
-
 .department-list {
 
   display: grid;
@@ -891,6 +981,8 @@ button {
 .department-info {
 
   display: flex;
+
+  flex-wrap: wrap;
 
   align-items: center;
 
@@ -1074,9 +1166,41 @@ button {
 
   gap: 12px;
 
+  width: 100%;
+
   padding: 15px 0;
 
   border-bottom: 1px solid #edf0f5;
+
+  border-top: 0;
+
+  border-right: 0;
+
+  border-left: 0;
+
+  background: transparent;
+
+  color: inherit;
+
+  font: inherit;
+
+  text-align: left;
+
+  cursor: pointer;
+
+}
+
+.insight-card:focus-visible {
+
+  outline: 2px solid #6874e9;
+
+  outline-offset: 3px;
+
+}
+
+.insight-card:hover strong {
+
+  color: #5d68df;
 
 }
 

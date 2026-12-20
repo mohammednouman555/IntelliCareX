@@ -110,7 +110,10 @@ export default function CyberResiliencePage() {
   }, [eventCount])
 
   useEffect(() => {
-    void loadData()
+    const timeoutId = window.setTimeout(() => {
+      void loadData()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [loadData])
 
   const chartData = useMemo(() => {

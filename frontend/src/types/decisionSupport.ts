@@ -21,6 +21,26 @@ export type DepartmentDecision = {
   risk_level: string
 }
 
+export type DecisionFeatureImpact = {
+  feature: string
+  value: number
+  shap_value: number
+  impact: string
+}
+
+export type DecisionForecastExplanation = {
+  date: string
+  prediction: number
+  base_value: number
+  top_factors: DecisionFeatureImpact[]
+}
+
+export type DecisionForecastPoint = {
+  date: string
+  actual: number | null
+  forecast: number | null
+}
+
 export type DecisionSupportResponse = {
   data_source: string
   overall_status: string
@@ -34,4 +54,8 @@ export type DecisionSupportResponse = {
   forecast_allocation_method?: string
   explainability_model: string
   explainability_method: string
+  explainability_feature_importance?: DecisionFeatureImpact[]
+  explainability_forecast_explanations?: DecisionForecastExplanation[]
+  patient_registration_history?: DecisionForecastPoint[]
+  patient_registration_forecast?: DecisionForecastPoint[]
 }

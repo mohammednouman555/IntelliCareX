@@ -11,13 +11,23 @@ from app.db.models.department import Department
 from app.db.models.hospital import Hospital
 from app.db.models.staff import Staff
 from app.schemas.department import DepartmentCreate, DepartmentUpdate
+from app.services.hospital_access import (
+    apply_hospital_scope,
+    hospital_id_for_user,
+)
 
 
 def list_departments(
     db: Session,
     search: str = "",
+    *,
+    current_user,
 ) -> list[Department]:
-    query = select(Department).order_by(Department.name)
+    query = apply_hospital_scope(
+        select(Department).order_by(Department.name),
+        current_user,
+        Department.hospital_id,
+    )
 
     if search.strip():
         search_term = f"%{search.strip()}%"
@@ -35,8 +45,14 @@ def list_departments(
 def get_department(
     db: Session,
     department_id: UUID,
+    current_user,
 ) -> Department:
-    department = db.get(Department, department_id)
+    statement = apply_hospital_scope(
+        select(Department).where(Department.id == department_id),
+        current_user,
+        Department.hospital_id,
+    )
+    department = db.scalar(statement)
 
     if not department:
         raise AppException(
@@ -68,17 +84,36 @@ def validate_hospital(
 def create_department(
     db: Session,
     data: DepartmentCreate,
+    current_user,
 ) -> Department:
-    validate_hospital(db, data.hospital_id)
-
-    existing = db.scalar(
-        select(Department).where(
-            or_(
-                Department.name == data.name,
-                Department.code == data.code,
+    user_hospital_id = hospital_id_for_user(current_user)
+    if user_hospital_id is not None:
+        if (
+            data.hospital_id is not None
+            and data.hospital_id != user_hospital_id
+        ):
+            raise AppException(
+                "Hospital not found.",
+                404,
+                "HOSPITAL_NOT_FOUND",
             )
+        hospital_id = user_hospital_id
+    else:
+        hospital_id = data.hospital_id
+
+    validate_hospital(db, hospital_id)
+
+    existing_query = select(Department).where(
+        or_(
+            Department.name == data.name,
+            Department.code == data.code,
         )
     )
+    if hospital_id is not None:
+        existing_query = existing_query.where(
+            Department.hospital_id == hospital_id
+        )
+    existing = db.scalar(existing_query)
 
     if existing:
         raise AppException(
@@ -87,7 +122,10 @@ def create_department(
             code="DEPARTMENT_ALREADY_EXISTS",
         )
 
-    department = Department(**data.model_dump())
+    department = Department(
+        **data.model_dump(exclude={"hospital_id"}),
+        hospital_id=hospital_id,
+    )
 
     db.add(department)
     db.commit()
@@ -100,12 +138,20 @@ def update_department(
     db: Session,
     department_id: UUID,
     data: DepartmentUpdate,
+    current_user,
 ) -> Department:
-    department = get_department(db, department_id)
+    department = get_department(db, department_id, current_user)
     update_data = data.model_dump(exclude_unset=True)
 
-    if "hospital_id" in update_data:
-        validate_hospital(db, update_data["hospital_id"])
+    if (
+        "hospital_id" in update_data
+        and update_data["hospital_id"] != department.hospital_id
+    ):
+        raise AppException(
+            "Changing a department's hospital is not allowed.",
+            422,
+            "HOSPITAL_TRANSFER_NOT_ALLOWED",
+        )
 
     if "name" in update_data or "code" in update_data:
         duplicate_conditions = []
@@ -120,12 +166,15 @@ def update_department(
                 Department.code == update_data["code"]
             )
 
-        duplicate = db.scalar(
-            select(Department).where(
-                Department.id != department_id,
-                or_(*duplicate_conditions),
-            )
+        duplicate_query = select(Department).where(
+            Department.id != department_id,
+            or_(*duplicate_conditions),
         )
+        if department.hospital_id is not None:
+            duplicate_query = duplicate_query.where(
+                Department.hospital_id == department.hospital_id
+            )
+        duplicate = db.scalar(duplicate_query)
 
         if duplicate:
             raise AppException(
@@ -161,8 +210,9 @@ def _linked_record_count(
 def delete_department(
     db: Session,
     department_id: UUID,
+    current_user,
 ) -> None:
-    department = get_department(db, department_id)
+    department = get_department(db, department_id, current_user)
 
     linked_staff = _linked_record_count(
         db, Staff, department_id

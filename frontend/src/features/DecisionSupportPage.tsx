@@ -84,7 +84,10 @@ export default function DecisionSupportPage() {
   }, [])
 
   useEffect(() => {
-    void loadDecisionSupport()
+    const timeoutId = window.setTimeout(() => {
+      void loadDecisionSupport()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [loadDecisionSupport])
 
   const chartData = useMemo(

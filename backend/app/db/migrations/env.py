@@ -13,7 +13,20 @@ sys.path.insert(0, str(BACKEND_DIR))
 
 from app.core.config import settings
 from app.db.session import Base
-from app.db.models import Hospital, Patient, Department, Staff, Bed, Appointment, Admission  # noqa: F401
+from app.db.models import (
+    Hospital,
+    Patient,
+    Department,
+    Staff,
+    StaffShift,
+    StaffLeave,
+    Bed,
+    Appointment,
+    Admission,
+    MedicalEquipment,
+    SuppliesInventory,
+    PharmacyStock,
+)  # noqa: F401
 
 # Alembic configuration.
 config = context.config
@@ -29,7 +42,7 @@ def run_migrations_offline() -> None:
     """Run migrations without creating a database connection."""
     context.configure(
         url=settings.database_url.render_as_string(
-            hide_password=False
+            hide_password=True
         ),
         target_metadata=target_metadata,
         literal_binds=True,

@@ -49,6 +49,7 @@ def get_staff_list(
         search,
         status_filter,
         department_id,
+        current_user=current_user,
     )
 
 
@@ -69,7 +70,7 @@ def get_staff_by_id(
         )
     ),
 ):
-    return get_staff(db, staff_id)
+    return get_staff(db, staff_id, current_user)
 
 
 @router.post(
@@ -87,7 +88,7 @@ def create_staff_endpoint(
         )
     ),
 ):
-    return create_staff(db, data)
+    return create_staff(db, data, current_user)
 
 
 @router.patch(
@@ -105,7 +106,7 @@ def update_staff_endpoint(
         )
     ),
 ):
-    return update_staff(db, staff_id, data)
+    return update_staff(db, staff_id, data, current_user)
 
 
 @router.delete(
@@ -122,4 +123,4 @@ def delete_staff_endpoint(
         )
     ),
 ):
-    delete_staff(db, staff_id)
+    delete_staff(db, staff_id, current_user)

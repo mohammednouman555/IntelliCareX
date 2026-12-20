@@ -1,3 +1,4 @@
+Set-Location "C:\Users\admin\Projects\01_Portfolio\IntelliCareX"; @'
 # Environment variables and secrets
 .env
 .env.*
@@ -6,16 +7,24 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyo
 .venv/
 venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.tox/
+.nox/
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
 
 # Frontend dependencies and builds
 node_modules/
-dist/
 coverage/
+frontend-temp/
 
 # Local databases and uploaded files
 *.sqlite3
@@ -33,17 +42,16 @@ Thumbs.db
 
 # Test and coverage artifacts
 htmlcov/
-.coverage# Temporary and duplicate frontend
-frontend-temp/
-# Python build artifacts
-build/
-*.egg-info/
+.coverage
+.coverage.*
+
 # Database backups
 *.dump
 *.bak
 *.backup
-# Local audit archive
-backend/intellicarex_ai_audit_source.zip
 
-# Local source review snapshot
+# Local-only audit and inspection files
+backend/intellicarex_ai_audit_source.zip
 IntelliCareX_Intelligence_Review.txt
+resource_backend_inspection.txt
+'@ | Set-Content -Path .gitignore -Encoding utf8

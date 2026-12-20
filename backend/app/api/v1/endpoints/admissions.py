@@ -50,6 +50,7 @@ def get_admissions(
         db,
         status_filter,
         patient_id,
+        current_user=current_user,
     )
 
 
@@ -73,6 +74,7 @@ def get_admission_by_id(
     return get_admission(
         db,
         admission_id,
+        current_user,
     )
 
 
@@ -96,6 +98,7 @@ def create_admission_endpoint(
     return create_admission(
         db,
         data,
+        current_user,
     )
 
 
@@ -120,6 +123,7 @@ def update_admission_endpoint(
         db,
         admission_id,
         data,
+        current_user,
     )
 
 
@@ -140,4 +144,5 @@ def delete_admission_endpoint(
     delete_admission(
         db,
         admission_id,
+        current_user,
     )

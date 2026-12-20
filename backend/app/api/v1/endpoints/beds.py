@@ -49,6 +49,7 @@ def get_beds(
         search,
         status_filter,
         department_id,
+        current_user=current_user,
     )
 
 
@@ -69,7 +70,7 @@ def get_bed_by_id(
         )
     ),
 ):
-    return get_bed(db, bed_id)
+    return get_bed(db, bed_id, current_user)
 
 
 @router.post(
@@ -88,7 +89,7 @@ def create_bed_endpoint(
         )
     ),
 ):
-    return create_bed(db, data)
+    return create_bed(db, data, current_user)
 
 
 @router.patch(
@@ -107,7 +108,7 @@ def update_bed_endpoint(
         )
     ),
 ):
-    return update_bed(db, bed_id, data)
+    return update_bed(db, bed_id, data, current_user)
 
 
 @router.delete(
@@ -124,4 +125,4 @@ def delete_bed_endpoint(
         )
     ),
 ):
-    delete_bed(db, bed_id)
+    delete_bed(db, bed_id, current_user)

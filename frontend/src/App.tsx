@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react'
 
 import './App.css'
 
@@ -8,27 +8,20 @@ import { getAccessToken } from './services/auth'
 
 import type { User } from './types/auth'
 
-import PatientsPage from './features/patients/PatientsPage'
-
-import AnalyticsPage from './features/analytics/AnalyticsPage'
-
-import DemandForecastingPage from './features/forecasting/DemandForecastingPage'
-
-import WorkforceOptimizationPage from './features/WorkforceOptimizationPage'
-
-import ExplainableAIPage from './features/ExplainableAIPage'
-
-import DigitalTwinPage from './features/DigitalTwinPage'
-
-import ScenarioComparisonPage from './features/ScenarioComparisonPage'
-
-import DecisionSupportPage from './features/DecisionSupportPage'
-
-import CyberResiliencePage from './features/CyberResiliencePage'
-import ResourceManagement from './components/ResourceManagement'
-import ResourceAnalytics from './components/ResourceAnalytics'
-
-import DepartmentsPage from './features/departments/DepartmentsPage'
+const PatientsPage = lazy(() => import('./features/patients/PatientsPage'))
+const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage'))
+const DemandForecastingPage = lazy(() => import('./features/forecasting/DemandForecastingPage'))
+const WorkforceOptimizationPage = lazy(() => import('./features/WorkforceOptimizationPage'))
+const ExplainableAIPage = lazy(() => import('./features/ExplainableAIPage'))
+const DigitalTwinPage = lazy(() => import('./features/DigitalTwinPage'))
+const ScenarioComparisonPage = lazy(() => import('./features/ScenarioComparisonPage'))
+const SimulationControlCenter = lazy(() => import('./features/simulation/SimulationControlCenter'))
+const NetworkSurgeResiliencePage = lazy(() => import('./features/NetworkSurgeResiliencePage'))
+const DecisionSupportPage = lazy(() => import('./features/DecisionSupportPage'))
+const CyberResiliencePage = lazy(() => import('./features/CyberResiliencePage'))
+const ResourceManagement = lazy(() => import('./components/ResourceManagement'))
+const ResourceAnalytics = lazy(() => import('./components/ResourceAnalytics'))
+const DepartmentsPage = lazy(() => import('./features/departments/DepartmentsPage'))
 
 
 
@@ -101,7 +94,8 @@ const intelligencePages = [
   { label: 'Digital Twin', icon: '◇' },
 
   { label: 'Scenario Comparison', icon: '⇄' },
-
+  { label: 'Simulation Control Center', icon: '◉' },
+  { label: 'Network Surge Resilience', icon: '⌁' },
   { label: 'Cyber-Resilience', icon: '🛡' },
 
 ]
@@ -126,6 +120,41 @@ const initialAppointmentForm = {
 
 }
 
+type DashboardDateRange = {
+  startDate: string
+  endDate: string
+}
+
+function localDateInputValue(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function localDateInputValueRange(): DashboardDateRange {
+  const today = localDateInputValue()
+  return { startDate: today, endDate: today }
+}
+
+function localDateRangeBounds(range: DashboardDateRange) {
+  const start = new Date(`${range.startDate}T00:00:00`)
+  const end = new Date(`${range.endDate}T00:00:00`)
+  end.setDate(end.getDate() + 1)
+
+  return {
+    startAt: start.toISOString(),
+    endAt: end.toISOString(),
+  }
+}
+
+function formatLocalDate(value: string): string {
+  return new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  })
+}
 
 
 function App() {
@@ -149,6 +178,11 @@ function App() {
   const [dataRefreshing, setDataRefreshing] = useState(false)
   const [dataRefreshMessage, setDataRefreshMessage] = useState('')
   const [dataRefreshError, setDataRefreshError] = useState('')
+  const refreshInProgress = useRef(false)
+  const [dateRange, setDateRange] =
+    useState<DashboardDateRange>(localDateInputValueRange)
+  const [dateRangeDraft, setDateRangeDraft] = useState(dateRange)
+  const [dateRangeError, setDateRangeError] = useState('')
 
 
 
@@ -322,22 +356,69 @@ function App() {
 
 
   async function handleDataRefresh() {
+    if (refreshInProgress.current) return
+
+    refreshInProgress.current = true
     setDataRefreshing(true)
     setDataRefreshMessage('')
     setDataRefreshError('')
+    let refreshCompleted = false
+    let dashboardReloadStarted = false
+
     try {
       const result = await dataRefreshApi.refresh()
-      setDataRefreshMessage(result.message)
-      // Reload the overview so the dashboard reflects the latest database values.
+      refreshCompleted = true
+
       if (activePage === 'Overview') {
-        const summary = await dashboardApi.summary()
+        dashboardReloadStarted = true
+        setDashboardLoading(true)
+        const bounds = localDateRangeBounds(dateRange)
+        const summary = await dashboardApi.summary(
+          bounds.startAt,
+          bounds.endAt,
+        )
         setDashboard(summary)
+        setDashboardError('')
       }
+
+      setDataRefreshMessage(result.message)
     } catch (error) {
-      setDataRefreshError(error instanceof Error ? error.message : 'Data refresh failed.')
+      const message =
+        error instanceof Error ? error.message : 'Data refresh failed.'
+      setDataRefreshError(
+        refreshCompleted
+          ? `Data refresh completed, but the dashboard could not be reloaded: ${message}`
+          : message,
+      )
+      if (activePage === 'Overview') setDashboardError(message)
     } finally {
+      if (dashboardReloadStarted) setDashboardLoading(false)
+      refreshInProgress.current = false
       setDataRefreshing(false)
     }
+  }
+
+  function applyDateRange() {
+    if (!dateRangeDraft.startDate || !dateRangeDraft.endDate) {
+      setDateRangeError('Select both a start date and an end date.')
+      return
+    }
+
+    if (dateRangeDraft.startDate > dateRangeDraft.endDate) {
+      setDateRangeError('The start date must be on or before the end date.')
+      return
+    }
+
+    setDateRangeError('')
+    setDateRange(dateRangeDraft)
+  }
+
+  function applyTodayDateRange() {
+    const today = localDateInputValue()
+    const range = { startDate: today, endDate: today }
+    setDateRangeDraft(range)
+    setDateRange(range)
+    setDateRangeError('')
   }
 
   function handleLogout() {
@@ -373,12 +454,17 @@ function App() {
       setDashboardLoading(true)
 
       setDashboardError('')
+      setDashboard(null)
 
 
 
       try {
 
-        const summary = await dashboardApi.summary()
+        const bounds = localDateRangeBounds(dateRange)
+        const summary = await dashboardApi.summary(
+          bounds.startAt,
+          bounds.endAt,
+        )
 
         if (!cancelled) setDashboard(summary)
 
@@ -418,7 +504,7 @@ function App() {
 
     }
 
-  }, [activePage, user])
+  }, [activePage, user, dateRange])
 
 
 
@@ -529,10 +615,15 @@ function App() {
 
 
       try {
+        const [bedData, departmentData] = await Promise.all([
+          bedApi.list(),
+          departmentApi.list(),
+        ])
 
-        const data = await bedApi.list()
-
-        if (!cancelled) setBeds(data)
+        if (!cancelled) {
+          setBeds(bedData)
+          setDepartments(departmentData)
+        }
 
       } catch (error) {
 
@@ -1452,11 +1543,15 @@ function App() {
 
         <nav className="navigation">
 
-          {intelligencePages.map((page) =>
-
-            renderNavigationItem(page.label, page.icon),
-
-          )}
+          {intelligencePages
+            .filter(
+              (page) =>
+                page.label !== 'Network Surge Resilience' ||
+                user.role !== 'Receptionist',
+            )
+            .map((page) =>
+              renderNavigationItem(page.label, page.icon),
+            )}
 
         </nav>
 
@@ -1532,8 +1627,8 @@ function App() {
               className="data-refresh-button"
               type="button"
               onClick={() => void handleDataRefresh()}
-              disabled={dataRefreshing || !['Admin', 'HospitalAdmin'].includes(user.role)}
-              title="Refresh hospital data"
+              disabled={dataRefreshing || dashboardLoading || user.role !== 'Admin'}
+              title="Admin-only: refresh synthetic development records"
             >
               {dataRefreshing ? 'Refreshing…' : '↻ Refresh Data'}
             </button>
@@ -1556,6 +1651,7 @@ function App() {
         {dataRefreshMessage && <div className="data-refresh-feedback success" role="status">{dataRefreshMessage}</div>}
         {dataRefreshError && <div className="data-refresh-feedback error" role="alert">{dataRefreshError}</div>}
 
+        <Suspense fallback={<div className="page" role="status">Loading workspace...</div>}>
         {activePage === 'Overview' ? (
 
           <section className="dashboard">
@@ -1573,18 +1669,68 @@ function App() {
                 </h1>
 
                 <p className="subtitle">
-
-                  Here is what's happening across your hospital today.
-
+                  Patient registrations and appointments for the selected
+                  range; bed and staff figures are current snapshots.
                 </p>
 
               </div>
 
-              <button className="date-button" type="button">
-
-                ▦ &nbsp; Today <span>⌄</span>
-
-              </button>
+                <div className="date-range-controls">
+                  <label>
+                    From
+                    <input
+                      type="date"
+                      value={dateRangeDraft.startDate}
+                      onChange={(event) =>
+                        setDateRangeDraft((current) => ({
+                          ...current,
+                          startDate: event.target.value,
+                        }))
+                      }
+                      aria-label="Start date"
+                    />
+                  </label>
+                  <label>
+                    To
+                    <input
+                      type="date"
+                      value={dateRangeDraft.endDate}
+                      onChange={(event) =>
+                        setDateRangeDraft((current) => ({
+                          ...current,
+                          endDate: event.target.value,
+                        }))
+                      }
+                      aria-label="End date"
+                    />
+                  </label>
+                  <button
+                    className="date-range-apply"
+                    type="button"
+                    onClick={applyDateRange}
+                    disabled={dashboardLoading}
+                  >
+                    Apply range
+                  </button>
+                  <button
+                    className="date-range-today"
+                    type="button"
+                    onClick={applyTodayDateRange}
+                    disabled={dashboardLoading}
+                  >
+                    Today
+                  </button>
+                  <span className="date-range-current" aria-live="polite">
+                    Showing {formatLocalDate(dateRange.startDate)}
+                    {dateRange.startDate !== dateRange.endDate &&
+                      ` – ${formatLocalDate(dateRange.endDate)}`}
+                  </span>
+                  {dateRangeError && (
+                    <span className="date-range-error" role="alert">
+                      {dateRangeError}
+                    </span>
+                  )}
+                </div>
 
             </div>
 
@@ -1594,7 +1740,9 @@ function App() {
 
               <h2>Operational Overview</h2>
 
-              <span>Live database metrics</span>
+              <span>
+                Database-backed snapshot · synthetic development records
+              </span>
 
             </div>
 
@@ -1618,7 +1766,7 @@ function App() {
 
                 <div className="metric-top">
 
-                  <span className="metric-label">Total Patients</span>
+                  <span className="metric-label">Patient Registrations</span>
 
                   <span className="metric-icon">♙</span>
 
@@ -1626,13 +1774,19 @@ function App() {
 
                 <div className="metric-value">
 
-                  {dashboardLoading ? '...' : dashboard?.total_patients ?? 0}
+                  {dashboardLoading
+                    ? '...'
+                    : dashboardError && !dashboard
+                      ? '—'
+                      : dashboard?.total_patients ?? 0}
 
                 </div>
 
                 <div className="metric-foot">
 
-                  <span className="metric-change">Registered patients</span>
+                  <span className="metric-change">
+                    Patient registrations in selected range
+                  </span>
 
                 </div>
 
@@ -1644,7 +1798,7 @@ function App() {
 
                 <div className="metric-top">
 
-                  <span className="metric-label">Available Beds</span>
+                  <span className="metric-label">Available Registered Beds</span>
 
                   <span className="metric-icon">▤</span>
 
@@ -1652,7 +1806,11 @@ function App() {
 
                 <div className="metric-value">
 
-                  {dashboardLoading ? '...' : dashboard?.available_beds ?? 0}
+                  {dashboardLoading
+                    ? '...'
+                    : dashboardError && !dashboard
+                      ? '—'
+                      : dashboard?.available_beds ?? 0}
 
                 </div>
 
@@ -1660,7 +1818,7 @@ function App() {
 
                   <span className="metric-change">
 
-                    {dashboard?.occupied_beds ?? 0} occupied
+                    {dashboard?.occupied_beds ?? 0} occupied of {dashboard?.total_beds ?? 0} registered
 
                   </span>
 
@@ -1683,10 +1841,10 @@ function App() {
                 <div className="metric-value">
 
                   {dashboardLoading
-
                     ? '...'
-
-                    : dashboard?.scheduled_appointments ?? 0}
+                    : dashboardError && !dashboard
+                      ? '—'
+                      : dashboard?.scheduled_appointments ?? 0}
 
                 </div>
 
@@ -1694,7 +1852,7 @@ function App() {
 
                   <span className="metric-change">
 
-                    Current scheduled appointments
+                    Status: Scheduled · appointment time in selected range
 
                   </span>
 
@@ -1716,13 +1874,17 @@ function App() {
 
                 <div className="metric-value">
 
-                  {dashboardLoading ? '...' : dashboard?.total_staff ?? 0}
+                  {dashboardLoading
+                    ? '...'
+                    : dashboardError && !dashboard
+                      ? '—'
+                      : dashboard?.total_staff ?? 0}
 
                 </div>
 
                 <div className="metric-foot">
 
-                  <span className="metric-change">Across departments</span>
+                  <span className="metric-change">Current staff records</span>
 
                 </div>
 
@@ -1742,24 +1904,8 @@ function App() {
 
                     <h2>Department Activity</h2>
 
-                    <p>Real-time bed utilization by department</p>
-
+                    <p>Registered bed status and utilization of configured capacity</p>
                   </div>
-
-                  <button
-
-                    className="more-button"
-
-                    aria-label="More department options"
-
-                    type="button"
-
-                  >
-
-                    ⋯
-
-                  </button>
-
                 </div>
 
 
@@ -1768,8 +1914,9 @@ function App() {
 
                   <p>Loading department activity...</p>
 
+                ) : dashboardError && !dashboard ? (
+                  <p>Department activity is unavailable.</p>
                 ) : !dashboard?.department_activity ||
-
                   dashboard.department_activity.length === 0 ? (
 
                   <p>No department activity found.</p>
@@ -1791,17 +1938,13 @@ function App() {
                         <div className="department-info">
 
                           <strong>{department.department_name}</strong>
-
                           <span>
-
                             {department.occupied_beds} occupied /{' '}
-
-                            {department.capacity} capacity
-
+                            {department.total_beds} registered beds
                             <span className="muted">
-
                               {' • '}
-
+                              Configured capacity {department.capacity}
+                              {' • '}
                               {department.available_beds} available
 
                             </span>
@@ -1833,9 +1976,9 @@ function App() {
                         </div>
 
                         <span className="percentage">
-
-                          {department.utilization_percentage}%
-
+                          {department.capacity > 0
+                            ? `${department.utilization_percentage}% of configured capacity`
+                            : 'N/A — no configured capacity'}
                         </span>
 
                       </div>
@@ -1852,7 +1995,7 @@ function App() {
 
                   <span className="status-dot" />
 
-                  Live occupancy calculated from hospital beds
+                  Availability uses beds marked Available; utilization uses configured capacity
 
                 </div>
 
@@ -1878,57 +2021,44 @@ function App() {
 
 
 
-                <div className="insight-card">
-
+                <button
+                  className="insight-card"
+                  type="button"
+                  onClick={() => setActivePage('Demand Forecasting')}
+                >
                   <div className="insight-icon purple">⌁</div>
-
                   <div>
-
                     <strong>Demand Forecasting</strong>
-
                     <p>Predict future patient demand</p>
-
                   </div>
+                  <span className="module-status">Implemented</span>
+                </button>
 
-                  <span className="module-status">Planned</span>
-
-                </div>
-
-
-
-                <div className="insight-card">
-
+                <button
+                  className="insight-card"
+                  type="button"
+                  onClick={() => setActivePage('Workforce Optimization')}
+                >
                   <div className="insight-icon blue">◇</div>
-
                   <div>
-
-                    <strong>Resource Optimization</strong>
-
-                    <p>Explore staffing and bed allocation</p>
-
+                    <strong>Workforce Optimization</strong>
+                    <p>Explore staffing allocation and demand</p>
                   </div>
+                  <span className="module-status">Implemented</span>
+                </button>
 
-                  <span className="module-status">Planned</span>
-
-                </div>
-
-
-
-                <div className="insight-card">
-
+                <button
+                  className="insight-card"
+                  type="button"
+                  onClick={() => setActivePage('Digital Twin')}
+                >
                   <div className="insight-icon green">◎</div>
-
                   <div>
-
-                    <strong>Digital Twin Simulation</strong>
-
+                    <strong>Digital Twin</strong>
                     <p>Model hospital workflows</p>
-
                   </div>
-
-                  <span className="module-status">Planned</span>
-
-                </div>
+                  <span className="module-status">Implemented</span>
+                </button>
 
               </section>
 
@@ -2098,11 +2228,23 @@ function App() {
               </section>
 
             ) : activePage === 'Medical Equipment' ? (
-              <ResourceManagement kind="equipment" onBack={() => setActivePage('Resources')} />
+              <ResourceManagement
+                kind="equipment"
+                user={user}
+                onBack={() => setActivePage('Resources')}
+              />
             ) : activePage === 'Supplies & Inventory' ? (
-              <ResourceManagement kind="supplies" onBack={() => setActivePage('Resources')} />
+              <ResourceManagement
+                kind="supplies"
+                user={user}
+                onBack={() => setActivePage('Resources')}
+              />
             ) : activePage === 'Pharmacy Stock' ? (
-              <ResourceManagement kind="pharmacy" onBack={() => setActivePage('Resources')} />
+              <ResourceManagement
+                kind="pharmacy"
+                user={user}
+                onBack={() => setActivePage('Resources')}
+              />
 
             ) : activePage === 'Resource Analytics' ? (
               <ResourceAnalytics onBack={() => setActivePage('Resources')} beds={beds} departments={departments} />
@@ -2139,6 +2281,14 @@ function App() {
             ) : activePage === 'Scenario Comparison' ? (
 
               <ScenarioComparisonPage />
+
+            ) : activePage === 'Simulation Control Center' ? (
+
+              <SimulationControlCenter user={user} />
+
+            ) : activePage === 'Network Surge Resilience' ? (
+
+              <NetworkSurgeResiliencePage user={user} />
 
             ) : activePage === 'Cyber-Resilience' ? (
 
@@ -3039,6 +3189,7 @@ function App() {
           </section>
 
         )}
+        </Suspense>
 
       </main>
 

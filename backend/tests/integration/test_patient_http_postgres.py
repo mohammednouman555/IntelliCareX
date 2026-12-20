@@ -289,13 +289,72 @@ def test_hospital_list_without_token_returns_401(patient_http_db: Session):
     assert response.status_code == 401
 
 
-def test_authenticated_user_can_list_hospitals(patient_http_db: Session):
-    hospital = create_hospital(patient_http_db, 'LIST')
-    doctor = create_user(patient_http_db, hospital.id)
 
-    response = client.get('/api/v1/hospitals/', headers=auth_headers(doctor))
+def test_authenticated_user_can_list_only_assigned_hospital(
+    patient_http_db: Session,
+):
+    assigned_hospital = create_hospital(patient_http_db, "LIST")
+    another_hospital = create_hospital(patient_http_db, "OTHER")
+
+    doctor = create_user(patient_http_db, assigned_hospital.id)
+
+    response = client.get(
+        "/api/v1/hospitals/",
+        headers=auth_headers(doctor),
+    )
 
     assert response.status_code == 200
+
     hospitals = response.json()
-    assert any(item['id'] == str(hospital.id) for item in hospitals)
-    assert all({'id', 'name', 'code', 'city', 'created_at'} <= item.keys() for item in hospitals)
+
+    assert len(hospitals) == 1
+    assert hospitals[0]["id"] == str(assigned_hospital.id)
+    assert hospitals[0]["id"] != str(another_hospital.id)
+
+    assert all(
+        {"id", "name", "code", "city", "created_at"} <= item.keys()
+        for item in hospitals
+    )
+
+
+
+def test_admin_can_list_all_hospitals(patient_http_db: Session):
+    hospital_one = create_hospital(patient_http_db, "ADMIN1")
+    hospital_two = create_hospital(patient_http_db, "ADMIN2")
+
+    admin = create_user(
+        patient_http_db,
+        hospital_id=None,
+        role="Admin",
+    )
+
+    response = client.get(
+        "/api/v1/hospitals/",
+        headers=auth_headers(admin),
+    )
+
+    assert response.status_code == 200
+
+    hospital_ids = {item["id"] for item in response.json()}
+
+    assert {
+        str(hospital_one.id),
+        str(hospital_two.id),
+    }.issubset(hospital_ids)
+
+
+def test_unassigned_doctor_cannot_list_hospitals(
+    patient_http_db: Session,
+):
+    doctor = create_user(
+        patient_http_db,
+        hospital_id=None,
+        role="Doctor",
+    )
+
+    response = client.get(
+        "/api/v1/hospitals/",
+        headers=auth_headers(doctor),
+    )
+
+    assert response.status_code == 403

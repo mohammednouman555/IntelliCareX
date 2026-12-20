@@ -123,6 +123,12 @@ def test_integrated_decision_support_response(monkeypatch):
         "get_demand_forecast",
         lambda db, current_user, reference_time=None: {
             "total_forecast_patients": 120,
+            "historical_data": [
+                {"date": "2026-11-11", "actual": 10, "forecast": None}
+            ],
+            "forecast_data": [
+                {"date": "2026-11-12", "actual": None, "forecast": 11}
+            ],
             "department_forecasts": [
                 {"department": "Emergency", "forecast": 80},
                 {"department": "Outpatient", "forecast": 40},
@@ -174,7 +180,30 @@ def test_integrated_decision_support_response(monkeypatch):
             "summary": {
                 "model": "TestModel",
                 "explanation_method": "SHAP",
+                "feature_importance": [
+                    {
+                        "feature": "day of week",
+                        "value": 0.4,
+                        "shap_value": 0.4,
+                        "impact": "Global importance",
+                    }
+                ],
             },
+            "forecast_explanations": [
+                {
+                    "date": "2026-11-12",
+                    "prediction": 10,
+                    "base_value": 8,
+                    "top_factors": [
+                        {
+                            "feature": "day of week",
+                            "value": 3,
+                            "shap_value": 2,
+                            "impact": "Increases prediction",
+                        }
+                    ],
+                }
+            ],
         },
     )
 
@@ -188,5 +217,13 @@ def test_integrated_decision_support_response(monkeypatch):
     assert result["departments"][0]["risk_level"] == "Medium"
     assert result["explainability_model"] == "TestModel"
     assert result["explainability_method"] == "SHAP"
+    assert result["explainability_feature_importance"][0]["feature"] == (
+        "day of week"
+    )
+    assert result["explainability_forecast_explanations"][0][
+        "top_factors"
+    ][0]["shap_value"] == 2
+    assert result["patient_registration_history"][0]["actual"] == 10
+    assert result["patient_registration_forecast"][0]["forecast"] == 11
     assert result["data_source"]
     assert result["recommendations"]

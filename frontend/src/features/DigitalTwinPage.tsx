@@ -139,7 +139,10 @@ export default function DigitalTwinPage() {
   }, [demandChange, doctorChange, nurseChange, simulationHours])
 
   useEffect(() => {
-    void runSimulation()
+    const timeoutId = window.setTimeout(() => {
+      void runSimulation()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [runSimulation])
 
   const departmentData = useMemo(

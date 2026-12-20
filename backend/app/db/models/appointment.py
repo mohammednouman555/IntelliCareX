@@ -1,15 +1,32 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from app.db.session import Base
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.session import Base
-
-
 class Appointment(Base):
     __tablename__ = "appointments"
+    __table_args__ = (
+        CheckConstraint(
+            """
+            duration_minutes >= 5
+            AND duration_minutes <= 240
+            AND duration_minutes % 5 = 0
+            """,
+            name="ck_appointments_duration_minutes_valid",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True),
@@ -42,6 +59,13 @@ class Appointment(Base):
         DateTime(timezone=True),
         nullable=False,
         index=True,
+    )
+
+    duration_minutes: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=30,
+        server_default=text("30"),
     )
 
     appointment_type: Mapped[str] = mapped_column(

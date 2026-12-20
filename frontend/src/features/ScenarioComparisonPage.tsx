@@ -126,7 +126,10 @@ export default function ScenarioComparisonPage() {
   }, [])
 
   useEffect(() => {
-    void loadComparison()
+    const timeoutId = window.setTimeout(() => {
+      void loadComparison()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [loadComparison])
 
   const chartData = useMemo(

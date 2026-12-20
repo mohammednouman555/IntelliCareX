@@ -56,6 +56,13 @@ class User(Base):
         index=True,
     )
 
+    staff_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("staff.id", ondelete="RESTRICT"),
+        nullable=True,
+        unique=True,
+    )
+
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

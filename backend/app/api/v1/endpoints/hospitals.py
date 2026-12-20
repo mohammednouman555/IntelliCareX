@@ -25,7 +25,7 @@ def get_hospitals(
         )
     ),
 ):
-    return list_hospitals(db)
+    return list_hospitals(db, current_user)
 
 
 @router.post(

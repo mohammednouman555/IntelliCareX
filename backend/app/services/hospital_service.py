@@ -1,13 +1,20 @@
-﻿
+﻿from app.db.models.user import User
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.hospital import Hospital
 from app.schemas.hospital import HospitalCreate
+from app.services.hospital_access import apply_hospital_scope
 
 
-def list_hospitals(db: Session) -> list[Hospital]:
-    query = select(Hospital).order_by(Hospital.name)
+def list_hospitals(db: Session, current_user: User) -> list[Hospital]:
+    query = apply_hospital_scope(
+        select(Hospital),
+        current_user,
+        Hospital.id,
+    ).order_by(Hospital.name)
+
     return list(db.scalars(query).all())
 
 

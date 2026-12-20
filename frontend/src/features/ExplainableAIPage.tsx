@@ -135,7 +135,10 @@ export default function ExplainableAIPage() {
   }, [])
 
   useEffect(() => {
-    void loadExplainability()
+    const timeoutId = window.setTimeout(() => {
+      void loadExplainability()
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [loadExplainability])
 
   const selectedForecast: ForecastExplanation | null =

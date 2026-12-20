@@ -6,6 +6,7 @@ class DepartmentActivity(BaseModel):
     department_name: str
     department_code: str
     capacity: int
+    total_beds: int
     occupied_beds: int
     available_beds: int
     utilization_percentage: float

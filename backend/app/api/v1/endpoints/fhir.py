@@ -3,11 +3,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from fhir.resources.bundle import Bundle
 from fhir.resources.patient import Patient as FHIRPatient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies.rbac import require_roles
-from app.db.models.patient import Patient
 from app.db.session import get_db
 from app.services import patient_service
 from app.schemas.patient import PatientCreate
@@ -20,6 +18,14 @@ router = APIRouter(
 )
 
 
+def ensure_hospital_assigned(current_user) -> None:
+    if current_user.role != "Admin" and current_user.hospital_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is not assigned to a hospital.",
+        )
+
+
 @router.get("/Patient/{patient_id}")
 def get_fhir_patient(
     patient_id: UUID,
@@ -28,8 +34,12 @@ def get_fhir_patient(
         require_roles("Admin", "HospitalAdmin", "Doctor")
     ),
 ):
-    patient = db.scalar(
-        select(Patient).where(Patient.id == patient_id)
+    ensure_hospital_assigned(current_user)
+    patient = patient_service.get_patient(
+        db,
+        patient_id,
+        user_role=current_user.role,
+        user_hospital_id=current_user.hospital_id,
     )
 
     if patient is None:
@@ -53,9 +63,12 @@ def get_fhir_patients(
         require_roles("Admin", "HospitalAdmin", "Doctor")
     ),
 ):
-    patients = db.scalars(
-        select(Patient).order_by(Patient.created_at.desc())
-    ).all()
+    ensure_hospital_assigned(current_user)
+    patients = patient_service.list_patients(
+        db,
+        user_role=current_user.role,
+        user_hospital_id=current_user.hospital_id,
+    )
 
     entries = []
 
@@ -95,6 +108,7 @@ def create_fhir_patient(
         require_roles("Admin", "HospitalAdmin", "Doctor")
     ),
 ):
+    ensure_hospital_assigned(current_user)
     if not fhir_patient.identifier:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -168,12 +182,24 @@ def create_fhir_patient(
         patient = patient_service.create_patient(
             db,
             patient_data,
+            user_role=current_user.role,
+            user_hospital_id=current_user.hospital_id,
         )
     except patient_service.DuplicatePatientCodeError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="A patient with this FHIR identifier already exists.",
         ) from None
+    except patient_service.PatientAccessError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    except patient_service.InvalidHospitalAssignmentError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
 
     return patient_to_fhir(patient).model_dump(
         mode="json",

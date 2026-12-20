@@ -42,7 +42,7 @@ def get_departments(
         )
     ),
 ):
-    return list_departments(db, search)
+    return list_departments(db, search, current_user=current_user)
 
 
 @router.get(
@@ -62,7 +62,7 @@ def get_department_by_id(
         )
     ),
 ):
-    return get_department(db, department_id)
+    return get_department(db, department_id, current_user)
 
 
 @router.post(
@@ -80,7 +80,7 @@ def create_department_endpoint(
         )
     ),
 ):
-    return create_department(db, data)
+    return create_department(db, data, current_user)
 
 
 @router.patch(
@@ -98,7 +98,7 @@ def update_department_endpoint(
         )
     ),
 ):
-    return update_department(db, department_id, data)
+    return update_department(db, department_id, data, current_user)
 
 
 @router.delete(
@@ -115,4 +115,4 @@ def delete_department_endpoint(
         )
     ),
 ):
-    delete_department(db, department_id)
+    delete_department(db, department_id, current_user)
